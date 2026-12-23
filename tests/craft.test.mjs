@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { newNight, strike, bite, split, autoSplit, total, rub } from '../js/craft.js';
+import { newNight, strike, bite, split, autoSplit, nextUp, total, rub } from '../js/craft.js';
 import { add, step, applyIgnition, autoTend, isHot, douse } from '../js/sim.js';
 const mk = () => newNight({ kin:'sugi', main:'nara', tinder:'asa', tool:'match' }, () => .5);
 test('割れ目に沿った速い一打は、ずれた一打より深い', () => { const a = strike({ angle:3, off:.1, speed:3 }).q, b = strike({ angle:20, off:.5, speed:3 }).q; assert.ok(a > 2 * b); assert.equal(strike({ angle:0, off:0, speed:.3 }).q, 0); assert.equal(strike({ angle:0, off:2, speed:3 }).q, 0); });
@@ -10,3 +10,4 @@ test('マッチは速さの幅の中でだけ着く', () => { assert.ok(!rub(.5)
 test('一夜を通しで過ごせる（湿度・風が最も厳しい夜も）', () => { for (const r of [.01, .5, .99]) { const n = newNight({ kin:'sugi', main:'nara', tinder:'asa', tool:'match' }, () => r), f = n.fire; autoSplit(n.stock);
   add(f, 'tinder', 'sugi', 'asa'); add(f, 'tinder', 'sugi', 'asa'); for (let i = 0; i < 2; i++) { add(f, 'kindling', 'sugi'); n.stock.kindling.sugi--; } let t = 0; while (!applyIgnition(f, .36, .05) && t < 10) t += .05; assert.ok(t < 9, '着火 ' + t.toFixed(1) + '秒 r=' + r);
   let warm = 0; for (let s = 0; s < 14400; s += 10) { if (total(n.stock, 'kindling') < 2 || total(n.stock, 'mid') < 2) autoSplit(n.stock); if (s % 30 === 0) autoTend(f, n.stock, false); step(f, 10); if (f.flameP > 3) warm += 10; } assert.ok(warm > 2700, `燃焼 ${warm} r=${r}`); if (process.env.V) console.log(r, '着火', t.toFixed(1), '炎', warm / 3600); douse(f, 'water'); step(f, 10); assert.ok(!isHot(f)); JSON.parse(JSON.stringify(n)); } });
+test('一打ずつ割っていっても、三つの太さが揃う', () => { const s = mk().stock; let n = 0; while (n < 40 && !(total(s, 'kindling') >= 4 && total(s, 'mid') >= 5 && total(s, 'log') >= 4)) { const [k, w] = nextUp(s); if (n === 1) assert.equal(k, 'log'); assert.ok(split(s, k, w)); n++; } assert.ok(n <= 14, n + '打'); while (nextUp(s)[0]) split(s, ...nextUp(s)); assert.deepEqual(nextUp(s), []); });

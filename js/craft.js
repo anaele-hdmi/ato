@@ -28,4 +28,10 @@ export function autoSplit(s) {
     const chain = k === 'kindling' ? ['mid', 'log', 'round'] : k === 'mid' ? ['log', 'round'] : ['round'], from = chain.find(c => total(s, c)); if (!from) break; split(s, from, by(from, dir)); n++; }
   return n;
 }
+// 次に立てる木：細割、中割、太割の順に、足りないものへ近い木を選ぶ
+export function nextUp(s) {
+  const by = (k, dir) => Object.keys(s[k]).filter(w => s[k][w] > 0).sort((a, b) => dir * (WOODS[a].split - WOODS[b].split))[0];
+  for (const [k, want, from, dir] of [['kindling', 4, ['mid', 'log', 'round'], 1], ['mid', 5, ['log', 'round'], 1], ['log', 4, ['round'], -1]]) if (total(s, k) < want) { const c = from.find(x => total(s, x)); if (c) return [c, by(c, dir)]; }
+  const c = ['round', 'log', 'mid'].find(x => total(s, x)); return c ? [c, by(c, -1)] : [];
+}
 export function rub(speed) { return speed < 1.1 ? { ok:false, why:'擦りが弱い' } : speed > 7.5 ? { ok:false, broke:true, why:'軸が折れた' } : { ok:true, why:'' }; }

@@ -3,21 +3,22 @@ import { THREE, U } from './common.js';
 import { BED } from './fire.js'; import { BLOCK } from './props.js';
 import { WOODS, TINDERS } from './data.js';
 import { STACKS, add, applyIgnition, sparkChance, sparkCatch, douse, isHot, autoTend, poke } from './sim.js';
-import { NAME, NEXT, total, firstWood, strike, bite, split, autoSplit, rub } from './craft.js';
+import { NAME, NEXT, total, firstWood, strike, bite, split, autoSplit, nextUp, rub } from './craft.js';
 const $ = i => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const n0 = f => f.flameP > .02;
 export const TOOLS = { match:'マッチ', ferro:'火打ち棒', torch:'ガストーチ' };
 export class Night {
   constructor(x) { Object.assign(this, x); this.on = false; this.act = ''; this.lab = new Map(); this.m = null; this.ac = 0; }
-  begin(n) { this.n = n; this.on = true; this.act = ''; this.auto = false; this.checked = false; this.gone = !!n.gone; this.fp = undefined; this.trend = 0; this.cue = 0; this.props.night(true); this.props.tinder(n.prep.tinder); this.kind = 'round'; this.stage(); this.props.pile(n.stock); $('labels').hidden = false; }
+  begin(n) { this.n = n; this.on = true; this.act = ''; this.auto = false; this.checked = false; this.gone = !!n.gone; this.fp = undefined; this.trend = 0; this.cue = 0; this.props.night(true); this.props.tinder(n.prep.tinder); this.picked = false; this.stage(); this.props.pile(n.stock); $('labels').hidden = false; }
   end() { this.on = false; this.act = ''; this.props.night(false); this.props.hideMatch(); this.props.stand(null); $('labels').hidden = true; $('stand').hidden = true; this.m = null; }
   leave() { this.act = ''; this.props.hideMatch(); this.m = null; $('stand').hidden = true; }
   // ── 薪割り
   goChop() { this.act = 'chop'; const p = this.cam.aspect < .8; this.pose({ x:BLOCK[0], y:p ? 1.62 : 1.45, z:BLOCK[2] + (p ? 1.05 : .95), yaw:0, pitch:p ? -.78 : -.72 }); if (!this.props.item) this.stage(); this.choose(); if (!this.n.splits) this.say('木口の割れ目を見る。\nそれに沿って、振り下ろす。', 8); }
-  stage() { const s = this.n.stock; if (!total(s, this.kind)) this.kind = ['round', 'log', 'mid'].find(k => total(s, k)); const w = this.kind && (this.wood && s[this.kind][this.wood] > 0 ? this.wood : firstWood(s, this.kind)); this.wood = w; this.props.stand(this.kind, w); this.choose(); }
+  stage() { const s = this.n.stock; if (!(this.picked && s[this.kind]?.[this.wood] > 0)) { this.picked = false; [this.kind, this.wood] = nextUp(s); } const w = this.wood; // 自分で選んだ木は、なくなるまで続ける
+    this.props.stand(this.kind, w); this.choose(); }
   choose() { // 次に立てる木
     const e = $('stand'); e.hidden = this.act !== 'chop'; if (e.hidden) return; const s = this.n.stock, o = []; for (const k of ['round', 'log', 'mid']) for (const w in s[k]) if (s[k][w] > 0) o.push([k, w, s[k][w]]);
-    e.replaceChildren(...o.map(([k, w, c]) => { const b = document.createElement('button'); b.textContent = `${WOODS[w].name}の${NAME[k]} ${c}`; b.setAttribute('aria-pressed', k === this.kind && w === this.wood); b.onclick = () => { this.kind = k; this.wood = w; this.stage(); }; return b; }), Object.assign(document.createElement('button'), { textContent:'まとめて割る', onclick:() => { const c = autoSplit(this.n.stock); this.say(c ? '' : 'もう足りている'); if (c) { this.snd.thud(); this.n.byHand = false; } this.stage(); } }));
+    e.replaceChildren(...o.map(([k, w, c]) => { const b = document.createElement('button'); const on = k === this.kind && w === this.wood; b.textContent = `${WOODS[w].name}の${NAME[k]} ${c}${on ? ` → ${NAME[NEXT[k]]}` : ''}`; b.setAttribute('aria-pressed', on); b.onclick = () => { this.picked = true; this.kind = k; this.wood = w; this.stage(); }; return b; }), Object.assign(document.createElement('button'), { textContent:'まとめて割る', onclick:() => { const c = autoSplit(this.n.stock); this.say(c ? '' : 'もう足りている'); if (c) { this.snd.thud(); this.n.byHand = false; } this.stage(); } }));
   }
   swipeChop(a, b, sec) {
     const it = this.props.item; if (!it || this.props.swing?.cb) return; const W = innerWidth, H = innerHeight, sc = v => [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H], [c0, c, c1] = this.props.crackLine(this.cam).map(sc), len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < H * .06) return;
@@ -44,7 +45,7 @@ export class Night {
     if (s) { this.say(s, 4); this.cue = 13; }
   }
   // ── くべる・消す
-  put(kind) { const n = this.n, f = n.fire; if (kind === 'tinder') { if (!n.tinder) return this.say('火口はもうない'); n.tinder--; add(f, 'tinder', 'sugi', n.prep.tinder); return; } if (!total(n.stock, kind)) return this.say(`${NAME[kind]}がない。薪を割る。`); if (f.pieces.filter(p => p.kind !== 'tinder').length >= 11) return this.say('台がいっぱい'); const w = this.wood && n.stock[kind][this.wood] > 0 ? this.wood : firstWood(n.stock, kind); n.stock[kind][w]--; add(f, kind, w); if (kind === 'mid' || kind === 'log') f.pieces.forEach(p => { if (p.lit && f.P < 4) p.b *= .8; }); if (f.P > 1) setTimeout(() => { this.snd.thud(); if (f.P > 3) this.fire.burst(kind === 'kindling' ? 3 : Math.min(13, f.P)); }, 330); }
+  put(kind) { const n = this.n, f = n.fire; if (kind === 'tinder') { if (!n.tinder) return this.say('火口はもうない'); n.tinder--; add(f, 'tinder', 'sugi', n.prep.tinder); return; } if (!total(n.stock, kind)) return this.say(`${NAME[kind]}がない。薪を割る。`); if (f.pieces.filter(p => p.kind !== 'tinder').length >= 11) return this.say('台がいっぱい'); const w = firstWood(n.stock, kind); n.stock[kind][w]--; add(f, kind, w); if (kind === 'mid' || kind === 'log') f.pieces.forEach(p => { if (p.lit && f.P < 4) p.b *= .8; }); if (f.P > 1) setTimeout(() => { this.snd.thud(); if (f.P > 3) this.fire.burst(kind === 'kindling' ? 3 : Math.min(13, f.P)); }, 330); }
   tapFire() { const f = this.n.fire; if (f.flameP > .02 || isHot(f)) { poke(f); this.fire.burst(18); this.snd.burst(700, 1, .12, .1); } else if (this.gone) this.feel(); else this.goLight(); }
   water() { const f = this.n.fire; if (!this.gone && !isHot(f)) return this.say('まだ火はない'); if (isHot(f)) { this.fire.steam(); this.snd.steam(); this.n.wet = true; this.say('湯気が上がる。'); } douse(f, 'water'); this.gone = true; }
   feel() { const f = this.n.fire; if (isHot(f)) { this.say('まだ熱い。'); return; } this.checked = true; this.say('もう冷たい。'); }
