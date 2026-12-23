@@ -83,9 +83,7 @@ export class World {
     t.add(q([-W, 0, L], [-W, 0, -L], [0, H, -L], [0, H, L]), 0xb9a276).add(q([W, 0, -L], [W, 0, L], [0, H, L], [0, H, -L]), 0xc4ad80).add(q([-W, 0, -L], [W, 0, -L], [0, H, -L], [0, H, -L]), 0xa99368).add(q([-W, 0, L], [-.35, 0, L], [0, H, L], [0, H, L]), 0xc4ad80).add(q([W, 0, L], [0, H, L], [.35, 0, L], [.35, 0, L]), 0xb9a276);
     t.add(new THREE.CylinderGeometry(.018, .018, H + .12, 5), 0x6a5038, { p:[0, H / 2, L + .02] }); const m = this.put(t.mesh(lam({ side:THREE.DoubleSide }))); m.position.set(-3.7, height(-3.7, -1.5), -1.5); m.rotation.y = .75;
     this.tent = new THREE.PointLight(0xffa552, 0, 5, 2); this.tent.position.set(-3.6, .55, -1.4); this.g.add(this.tent);
-    const p = new Build(15), r = rng(3); for (let i = 0; i < 13; i++) { const row = i < 6 ? 0 : i < 10 ? 1 : 2, k = i - [0, 6, 10][row]; p.add(new THREE.CylinderGeometry(.068, .074, .42, 6, 1), [0x6b513c, 0xc79a68, 0x5b4636][i % 3], { p:[(k - (5 - row) / 2) * .15, .07 + row * .125, r() * .05], r:[Math.PI / 2, r() * 3, 0], j:.14 }); }
-    const pm = this.put(p.mesh()); pm.position.set(-1.45, 0, -.7); pm.rotation.y = .5;
-    const s = new Build(21); s.add(new THREE.CylinderGeometry(.2, .23, .36, 9), 0x6a5240, { p:[0, .18, 0], j:.15 }).add(new THREE.CylinderGeometry(.185, .185, .015, 9), 0xcaa270, { p:[0, .367, 0] }).add(new THREE.BoxGeometry(.03, .44, .035), 0xa97c4c, { p:[.05, .6, 0], r:[0, 0, -.32] }).add(new THREE.BoxGeometry(.17, .075, .03), 0x8d959b, { p:[-.03, .42, 0], r:[0, 0, -.32] });
+    const s = new Build(21); s.add(new THREE.CylinderGeometry(.2, .23, .36, 9), 0x6a5240, { p:[0, .18, 0], j:.15 }).add(new THREE.CylinderGeometry(.185, .185, .015, 9), 0xcaa270, { p:[0, .367, 0] });
     const sm = this.put(s.mesh()); sm.position.set(1.65, 0, -.9); sm.rotation.y = -.5;
   }
   mistLayer() {

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>焚火シミュレータ</title>
-<meta name="claude:search" content="湖畔の焚火を眺めるローポリの3Dシミュレータ。時刻を動かして夕焼け、星空、朝霧を見たり、湖畔を自由に歩いて見回したり、薪をくべたり、息を吹いたりできる。環境音とおやすみタイマーつき。Campfire simulator, relaxing ambient fire by a lake at dusk.">
+<meta name="claude:search" content="湖畔で薪を割り、マッチを擦って火を熾し、世話をして消すまでを過ごすローポリの3D焚火シミュレータ。眺めるだけのモードもある。時刻を動かして夕焼け、星空、朝霧を見たり、湖畔を自由に歩いて見回したり、薪をくべたり、息を吹いたりできる。環境音とおやすみタイマーつき。Campfire simulator, relaxing ambient fire by a lake at dusk.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1226">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@500;700&display=swap">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#0a1226;color:#f6f1e8;font:500 15px/1.9 "Zen Old Mincho","Hiragino Mincho ProN",serif;overscroll-behavior:none}
@@ -14,17 +14,25 @@ footer{position:absolute;inset:auto max(18px,env(safe-area-inset-right)) max(8px
 nav{display:flex;align-items:center;justify-content:space-between}
 #clock{font-variant-numeric:tabular-nums;min-width:46px}
 button{pointer-events:auto;font:inherit;color:inherit;text-shadow:inherit;min-width:44px;height:46px;padding:0 6px;border:0;background:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;white-space:nowrap}
-button:active{opacity:.5}#sound{text-decoration:line-through;text-decoration-thickness:1px}#sound[aria-pressed=true]{text-decoration:none}:focus-visible{outline:1px solid #f6f1e8}.quiet :is(button,input){pointer-events:none}
+button:active{opacity:.5}:focus-visible{outline:1px solid #f6f1e8}.quiet :is(button,input){pointer-events:none}
 input{pointer-events:auto;-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0 0 -8px;background:none;cursor:pointer}
 input::-webkit-slider-runnable-track{height:1px;background:#f6f1e866}input::-moz-range-track{height:1px;background:#f6f1e866}
 input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-12px;border:0;border-radius:0;background:linear-gradient(#f6f1e8,#f6f1e8) center/1.5px 17px no-repeat}input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:0;background:linear-gradient(#f6f1e8,#f6f1e8) center/1.5px 17px no-repeat}
+#top{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}#sound,#auto{text-decoration:none}#auto{opacity:.55}#auto[aria-pressed=true]{opacity:1;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}#sound[aria-pressed=false]{text-decoration:line-through;text-decoration-thickness:1px}
+#labels button{position:absolute;left:0;top:0;height:44px;min-width:44px;letter-spacing:.04em}#labels .dim{opacity:.45}
+#stand{position:absolute;left:0;right:0;bottom:max(62px,calc(54px + env(safe-area-inset-bottom)));display:flex;flex-wrap:wrap;justify-content:center;padding:0 12px;column-gap:8px}#stand button{opacity:.6}#stand [aria-pressed=true],#stand button:last-child{opacity:1}#stand [aria-pressed=true]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
+#title{position:absolute;inset:0;display:none;padding:max(40px,env(safe-area-inset-top)) max(26px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(26px,env(safe-area-inset-left))}h1{position:absolute;right:max(26px,env(safe-area-inset-right));top:max(40px,env(safe-area-inset-top));margin:0;writing-mode:vertical-rl;font-size:clamp(40px,11vmin,64px);font-weight:700;line-height:1;letter-spacing:.18em}
+#menu{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));right:20px;display:flex;flex-direction:column;align-items:flex-start;font-size:18px;line-height:1.5}#menu button{height:auto;min-height:46px;text-align:left}#menu p{margin:0;padding:4px 6px}#menu small{display:block;font-size:13px;opacity:.75;white-space:normal}
+[data-mode=title] #title{display:block}[data-mode=title] :is(#top,footer,#labels,#stand,#state){display:none!important}[data-mode=title] #panel{background:linear-gradient(#070b1833,#070b1855 45%,#070b18d9)}
+:is([data-mode=night]) :is(#time,#log),[data-mode=gaze] #auto{display:none}[data-mode=night] footer{display:block}
+@media(orientation:landscape) and (max-height:520px){#menu{font-size:16px;max-height:86vh;flex-wrap:wrap;column-gap:26px;right:120px;align-content:flex-start}#menu button{min-height:44px}}
 @media(min-width:640px){footer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center}input{margin:0}nav{gap:14px}}
 </style>
 </head><body>
 <canvas id="view" aria-label="湖畔の焚火。ドラッグで見回す、二本指で移動、二回タップで歩く、タップで文字を隠す"></canvas>
 <div id="load">火を熾しています</div>
-<div id="panel"><div id="state" role="status"></div>
-<footer><input id="time" type="range" min="0" max="24" step="0.02" aria-label="時刻"><nav><span id="clock">17:15</span><button id="log">くべる</button><button id="blow">吹く</button><button id="speed">10倍</button><button id="sound" aria-label="環境音">音</button><button id="sleep">眠る</button><button id="home" hidden>席へ</button></nav></footer></div>
+<div id="panel"><div id="title"><h1>焚火</h1><div id="menu"></div></div><div id="labels" hidden></div><button id="top">はじめへ</button><div id="stand" hidden></div><div id="state" role="status"></div>
+<footer><input id="time" type="range" min="0" max="24" step="0.02" aria-label="時刻"><nav><span id="clock">17:15</span><button id="log">くべる</button><button id="blow">吹く</button><button id="speed">10倍</button><button id="sound" aria-label="環境音">音</button><button id="sleep">眠る</button><button id="auto">任せる</button><button id="home" hidden>席へ</button></nav></footer></div>
 <div id="night" hidden>おやすみなさい</div>
 <script type="module">import('./js/main.js').catch(e=>{console.error(e);const l=document.getElementById('load');if(l)l.textContent='この端末では3D表示を開始できませんでした'})</script>
 </body></html>

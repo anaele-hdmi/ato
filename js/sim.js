@@ -111,6 +111,8 @@ function sub(f, dt) {
   f.smoke += (clamp(smoke * e.pitSmoke, 0, 3) - f.smoke) * (1 - Math.exp(-dt / 20));
   f.peak = Math.max(f.peak, flameP); if (flameP > .3) f.litTime += dt;
 }
+// 火ばさみで崩す：灰が落ち、くすぶる薪が少し勢いづく
+export function poke(f) { f.ash *= .8; for (const p of f.pieces) if (p.lit) p.T = Math.min(1.1, p.T + .06); if (f.emberT > .1) f.emberT = Math.min(1, f.emberT + .03); }
 export const isHot = f => f.emberP > .12 || (f.flameP || 0) > .05 || (f.ember * f.emberT) > .015;
 export function douse(f, how) {
   for (const p of f.pieces) { p.lit = false; p.p = 0; p.T = 0; if (how === 'water') p.moist = .5; }
