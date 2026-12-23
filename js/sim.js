@@ -61,7 +61,7 @@ function sub(f, dt) {
   let P = emberP;
   for (const p of f.pieces) P += p.p;
   let flameP = 0, smoke = 0;
-  const strong = f.blow > .3 && P < 2.2; // 小さな火への吹きすぎ
+  const strong = f.blow > .6 && P < 6 && emberP < .6; // 小さな火への吹きすぎ
   for (const p of f.pieces) {
     const s = SIZES[p.kind], w = WOODS[p.wood] || WOODS.sugi, thin = p.kind === 'tinder';
     const loss = s.loss * (1 + .16 * wind + .5 * rain + Math.max(0, 10 - e.temp) * .008) / clamp(air, .45, 1.35);
@@ -85,7 +85,7 @@ function sub(f, dt) {
       if (p.T < .55) { p.lit = false; p.T = .45; p.p = 0; smoke += .5; continue; }
       const dur = s.burn * (thin ? (p.tinder === 'matsu' ? 1.8 : 1) : w.dur);
       const tail = clamp(p.m / p.m0 * 3.5, .3, 1);
-      const rate = p.m0 / dur * clamp(air, .3, 1.7) * p.T * tail * (1 - .8 * Math.max(0, p.moist - .1));
+      const rate = p.m0 / dur * clamp(.45 + .55 * air, .3, 1.5) * Math.min(p.T, 1) * tail * (1 - .8 * Math.max(0, p.moist - .1));
       const dm = Math.min(p.m, rate * dt);
       p.m -= dm; f.burned += dm; p.p = dm / dt * KJ;
       p.moist = Math.max(.05, p.moist - dt * 2e-4);
@@ -100,9 +100,9 @@ function sub(f, dt) {
   if (f.ember > 0) {
     const tau = 5200 * e.keep / clamp(air, .4, 2.2) / (1 + f.spread * 7);
     const de = f.ember * (1 - Math.exp(-dt / tau)); f.ember -= de; f.ash += de * .1; f.burned += de;
-    const hold = clamp(f.ember * 9 + flameP * .3), drop = (1 - hold) * dt / (260 * e.keep) + f.spread * dt / 700 + rain * dt / 2500;
+    const hold = clamp(f.ember * 9 + flameP * .3), drop = (1 - hold) * dt / (1500 * e.keep) + f.spread * dt / 700 + rain * dt / 2500;
     f.emberT = clamp(f.emberT + (flameP > 1 ? dt * .004 : 0) + f.blow * dt * .012 * (f.emberT > .06 ? 1 : 0) - drop);
-    if (f.ember < .002) { f.ember = 0; f.emberT = 0; }
+    if (f.ember < .002 && flameP < .05) { f.ember = 0; f.emberT = 0; }
   }
   f.P = flameP + emberP; f.flameP = flameP; f.emberP = emberP;
   const target = flameP > .02 ? .16 * Math.pow(flameP, .55) : 0;
@@ -120,9 +120,10 @@ export function douse(f, how) {
 // 自動でくべるときの判断。stock は {kind:{wood:n}}、infinite なら減らさない。
 export function autoTend(f, stock, infinite, wood = 'nara') {
   const w = f.pieces.reduce((a, p) => a + (p.kind === 'log' || p.kind === 'mid' ? SIZES[p.kind].vol * p.m / p.m0 : 0), 0);
-  if (w > 3.4 || f.P < .3) return null;
+  const weak = f.P < 6;
+  if (w > (weak ? 4.6 : 3.4) || f.P < .3) return null;
   const order = f.P < 7 ? ['kindling', 'mid'] : f.P > 9 && w > .8 ? ['log', 'mid', 'kindling'] : ['mid', 'kindling', 'log'];
-  if (f.P < 7 && f.pieces.some(p => p.kind === 'kindling' && p.m > p.m0 * .4) ) order.reverse();
+  if (weak && f.pieces.filter(p => p.kind === 'kindling').length > 2) return null;
   for (const k of order) {
     if (infinite) return add(f, k, k === 'kindling' ? 'sugi' : wood);
     const s = Object.keys(stock[k] || {}).find(x => stock[k][x] > 0);

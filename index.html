@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>焚火シミュレータ</title>
+<meta name="claude:search" content="湖畔の焚火を眺めるローポリの3Dシミュレータ。時刻を動かして夕焼け、星空、朝霧を見たり、湖畔を自由に歩いて見回したり、薪をくべたり、息を吹いたりできる。環境音とおやすみタイマーつき。Campfire simulator, relaxing ambient fire by a lake at dusk.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1226">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@500&display=swap">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#0a1226;color:#f6f1e8;font:500 15px/1.9 "Zen Old Mincho","Hiragino Mincho ProN",serif;overscroll-behavior:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#load,#night{position:fixed;inset:0;display:grid;place-content:center;background:#0a1226;z-index:3}#night{background:#000;color:#6d665b}[hidden]{display:none!important}
+#panel{position:fixed;inset:0;pointer-events:none;transition:opacity 1.2s;text-shadow:0 0 12px #000a,0 1px 2px #0008}.quiet #panel{opacity:0}
+#state{position:absolute;top:max(28px,env(safe-area-inset-top));right:max(22px,env(safe-area-inset-right));writing-mode:vertical-rl;white-space:pre-line;letter-spacing:.12em;line-height:2.1}
+footer{position:absolute;inset:auto max(18px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+nav{display:flex;align-items:center;justify-content:space-between}
+#clock{font-variant-numeric:tabular-nums;min-width:46px}
+button{pointer-events:auto;font:inherit;color:inherit;text-shadow:inherit;min-width:44px;height:46px;padding:0 6px;border:0;background:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;white-space:nowrap}
+button:active{opacity:.5}#sound{text-decoration:line-through;text-decoration-thickness:1px}#sound[aria-pressed=true]{text-decoration:none}:focus-visible{outline:1px solid #f6f1e8}.quiet :is(button,input){pointer-events:none}
+input{pointer-events:auto;-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0 0 -8px;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:1px;background:#f6f1e866}input::-moz-range-track{height:1px;background:#f6f1e866}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-12px;border:0;border-radius:0;background:linear-gradient(#f6f1e8,#f6f1e8) center/1.5px 17px no-repeat}input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:0;background:linear-gradient(#f6f1e8,#f6f1e8) center/1.5px 17px no-repeat}
+@media(min-width:640px){footer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center}input{margin:0}nav{gap:14px}}
+</style>
+</head><body>
+<canvas id="view" aria-label="湖畔の焚火。ドラッグで見回す、二本指で移動、二回タップで歩く、タップで文字を隠す"></canvas>
+<div id="load">火を熾しています</div>
+<div id="panel"><div id="state" role="status"></div>
+<footer><input id="time" type="range" min="0" max="24" step="0.02" aria-label="時刻"><nav><span id="clock">17:15</span><button id="log">くべる</button><button id="blow">吹く</button><button id="speed">10倍</button><button id="sound" aria-label="環境音">音</button><button id="sleep">眠る</button><button id="home" hidden>席へ</button></nav></footer></div>
+<div id="night" hidden>おやすみなさい</div>
+<script type="module">import('./js/main.js').catch(e=>{console.error(e);const l=document.getElementById('load');if(l)l.textContent='この端末では3D表示を開始できませんでした'})</script>
+</body></html>

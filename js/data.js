@@ -12,8 +12,8 @@ export const SIZES = {
   tinder:  { name:'火口',   m:.035, burn:130,  C:26,   loss:.02, vol:.05 },
   feather: { name:'フェザースティック', m:.09, burn:260, C:55, loss:.12, vol:.15 },
   kindling:{ name:'細割',   m:.15,  burn:420,  C:125,  loss:.5,  vol:.35 },
-  mid:     { name:'中割',   m:.45,  burn:1500, C:1150, loss:2.0, vol:1 },
-  log:     { name:'太割',   m:1.1,  burn:3000, C:3600, loss:4.2, vol:2.1 },
+  mid:     { name:'中割',   m:.45,  burn:1500, C:950,  loss:2.0, vol:1 },
+  log:     { name:'太割',   m:1.1,  burn:3000, C:2300, loss:4.2, vol:2.1 },
 };
 // spark:火花での着きやすさ flame:炎での着きやすさ hum:湿気の影響
 export const TINDERS = {
