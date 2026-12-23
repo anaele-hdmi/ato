@@ -5,10 +5,11 @@ import { WOODS, TINDERS } from './data.js';
 import { STACKS, add, applyIgnition, sparkChance, sparkCatch, douse, isHot, autoTend, poke } from './sim.js';
 import { NAME, NEXT, total, firstWood, strike, bite, split, autoSplit, rub } from './craft.js';
 const $ = i => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const n0 = f => f.flameP > .02;
 export const TOOLS = { match:'マッチ', ferro:'火打ち棒', torch:'ガストーチ' };
 export class Night {
   constructor(x) { Object.assign(this, x); this.on = false; this.act = ''; this.lab = new Map(); this.m = null; this.ac = 0; }
-  begin(n) { this.n = n; this.on = true; this.act = ''; this.auto = false; this.checked = false; this.gone = !!n.gone; this.props.night(true); this.props.tinder(n.prep.tinder); this.kind = 'round'; this.stage(); this.props.pile(n.stock); $('labels').hidden = false; }
+  begin(n) { this.n = n; this.on = true; this.act = ''; this.auto = false; this.checked = false; this.gone = !!n.gone; this.fp = undefined; this.trend = 0; this.cue = 0; this.props.night(true); this.props.tinder(n.prep.tinder); this.kind = 'round'; this.stage(); this.props.pile(n.stock); $('labels').hidden = false; }
   end() { this.on = false; this.act = ''; this.props.night(false); this.props.hideMatch(); this.props.stand(null); $('labels').hidden = true; $('stand').hidden = true; this.m = null; }
   leave() { this.act = ''; this.props.hideMatch(); this.m = null; $('stand').hidden = true; }
   // ── 薪割り
@@ -24,7 +25,7 @@ export class Night {
     this.props.chop(() => { const g = bite(r.q, it.kind, it.wood); it.prog += g; this.snd.thud(); if (r.why) this.say(r.why, 1.6); if (it.prog >= 1) { this.snd.crack(); split(this.n.stock, it.kind, it.wood); this.n.splits++; if (r.q > .72) this.n.clean++; this.props.halves(it.kind, it.wood, it.ang); this.stage(); } else if (g) this.props.crack.scale.set(1 + it.prog * 2.2, 1, 1.05); });
   }
   // ── 着火
-  goLight() { const f = this.n.fire; if (f.flameP > .3) return; if (!f.pieces.length) return this.say('まだ何も組んでいない。'); if (this.n.tool === 0) return this.say('マッチがもうない。'); this.act = 'light'; const p = this.cam.aspect < .8; this.pose({ x:0, y:p ? 1.12 : .98, z:p ? 1.0 : 1.0, yaw:0, pitch:p ? -.62 : -.55 }); this.say({ match:'指ですばやく擦る。\n火がついたら、離さずに火口へ。', ferro:'火口のそばで、\n何度もすばやく擦る。', torch:'火口を長く押す。' }[this.n.prep.tool], 7); if (!f.pieces.some(p => p.kind === 'tinder')) this.say('火口がない。これでは着きにくい。', 5); }
+  goLight() { const f = this.n.fire; if (f.flameP > .02) return; if (!f.pieces.length) return this.say('まだ何も組んでいない。'); if (this.n.tool === 0) return this.say('マッチがもうない。'); this.act = 'light'; const p = this.cam.aspect < .8; this.pose({ x:0, y:p ? 1.12 : .98, z:p ? 1.0 : 1.0, yaw:0, pitch:p ? -.62 : -.55 }); this.say({ match:'指ですばやく擦る。\n火がついたら、離さずに火口へ。', ferro:'火口のそばで、\n何度もすばやく擦る。', torch:'火口を長く押す。' }[this.n.prep.tool], 7); if (!f.pieces.some(p => p.kind === 'tinder')) this.say('火口がない。これでは着きにくい。', 5); }
   at(x, y) { // 指の位置を火口の高さの面へ
     const r = this.ray; r.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.cam); const o = r.ray.origin, d = r.ray.direction, k = d.y < -.05 ? (BED + .07 - o.y) / d.y : 1.4; const p = V(o.x + d.x * k, BED + .07, o.z + d.z * k), R = Math.hypot(p.x, p.z); if (R > .24) p.y += Math.min(.2, (R - .24) * 1.2); if (R > .8) { p.x *= .8 / R; p.z *= .8 / R; } return p; }
   drag(x, y, speed, dt, down) {
@@ -33,10 +34,18 @@ export class Night {
     if (tool === 'ferro' && speed > 1.2) { m.run = (m.run || 0) + speed * dt; if (m.run > .16) { m.run = 0; const near = clamp(1.25 - Math.hypot(p.x, p.z) / .22, 0, 1); this.snd.burst(5200, 1, .16, .06); this.fire.sparkAt(p, 9); n.used++; if (Math.random() < sparkChance(f, near * clamp(speed / 3.5, .3, 1)) * .3 && sparkCatch(f)) this.caught(); } }
   }
   release() { const m = this.m; if (m && !m.lit && !m.done && this.n.prep.tool === 'match' && m.peak > .15) this.say('擦りが弱い'); this.m = null; this.props.hideMatch(); }
-  caught() { const n = this.n; this.say('着いた。'); n.how = n.prep.tool; if (this.m) this.m.done = true; this.props.hideMatch(); setTimeout(() => { if (this.act === 'light') { this.act = ''; this.home(); } }, 2600); }
+  caught() { const n = this.n; this.say('火が移った。\n細い薪で育てる。', 6); this.cue = 7; this.pace(4); n.how = n.prep.tool; if (this.m) this.m.done = true; this.props.hideMatch(); setTimeout(() => { if (this.act === 'light') this.act = ''; }, 900); /* 火のそばに留まって育てる */ }
+  // ── 育てる：火の様子を言葉で伝える
+  guide(dt, f) {
+    if (this.act || !n0(f)) { return; } const sum = (k, g) => f.pieces.filter(p => p.kind === k).reduce((a, p) => a + g(p), 0), burn = k => sum(k, p => p.lit ? p.b * Math.min(1, p.m / p.m0 * 2) : 0), kin = sum('kindling', p => p.m > p.m0 * .3 ? 1 : 0), mid = burn('mid') + burn('log') * 1.5, d = f.flameP - (this.fp ?? f.flameP); this.trend = (this.trend || 0) * Math.exp(-dt / 3) + d; this.fp = f.flameP; this.cue = (this.cue || 0) - dt;
+    if (!this.n.grown && mid > .9) { this.n.grown = true; this.pace(10); this.say('火が落ち着いた。', 5); this.cue = 20; return; }
+    if (f.blow > .75 && f.P < 5) { if (this.warned !== 1) { this.warned = 1; this.say('息が強すぎる。', 1.6); } return; } this.warned = 0; if (this.cue > 0 || this.auto) return;
+    const s = f.air < .5 ? '詰めすぎて、\n息ができない。' : !this.n.grown && f.pieces.some(p => p.kind === 'tinder' && p.lit) && kin < 1 ? '火口が燃え尽きる。\n細割を足す。' : this.trend < -.05 && f.flameP < 5 ? '炎が痩せてきた。' : !this.n.grown && burn('kindling') > 1.6 && !sum('mid', () => 1) ? '細割に火が回った。\n中割を載せられる。' : !this.n.grown && f.flameP < 2.5 && f.blow < .1 && burn('tinder') + burn('kindling') > .2 ? '火のそばを長く押して、\nそっと息を送る。' : '';
+    if (s) { this.say(s, 4); this.cue = 13; }
+  }
   // ── くべる・消す
-  put(kind) { const n = this.n, f = n.fire; if (kind === 'tinder') { if (!n.tinder) return this.say('火口はもうない'); n.tinder--; add(f, 'tinder', 'sugi', n.prep.tinder); return; } if (!total(n.stock, kind)) return this.say(`${NAME[kind]}がない。薪を割る。`); if (f.pieces.filter(p => p.kind !== 'tinder').length >= 11) return this.say('台がいっぱい'); const w = this.wood && n.stock[kind][this.wood] > 0 ? this.wood : firstWood(n.stock, kind); n.stock[kind][w]--; add(f, kind, w); if (f.P > 1) setTimeout(() => { this.snd.thud(); this.fire.burst(kind === 'kindling' ? 4 : 13); }, 330); }
-  tapFire() { const f = this.n.fire; if (f.flameP > .3 || isHot(f)) { poke(f); this.fire.burst(18); this.snd.burst(700, 1, .12, .1); } else if (this.gone) this.feel(); else this.goLight(); }
+  put(kind) { const n = this.n, f = n.fire; if (kind === 'tinder') { if (!n.tinder) return this.say('火口はもうない'); n.tinder--; add(f, 'tinder', 'sugi', n.prep.tinder); return; } if (!total(n.stock, kind)) return this.say(`${NAME[kind]}がない。薪を割る。`); if (f.pieces.filter(p => p.kind !== 'tinder').length >= 11) return this.say('台がいっぱい'); const w = this.wood && n.stock[kind][this.wood] > 0 ? this.wood : firstWood(n.stock, kind); n.stock[kind][w]--; add(f, kind, w); if (kind === 'mid' || kind === 'log') f.pieces.forEach(p => { if (p.lit && f.P < 4) p.b *= .8; }); if (f.P > 1) setTimeout(() => { this.snd.thud(); if (f.P > 3) this.fire.burst(kind === 'kindling' ? 3 : Math.min(13, f.P)); }, 330); }
+  tapFire() { const f = this.n.fire; if (f.flameP > .02 || isHot(f)) { poke(f); this.fire.burst(18); this.snd.burst(700, 1, .12, .1); } else if (this.gone) this.feel(); else this.goLight(); }
   water() { const f = this.n.fire; if (!this.gone && !isHot(f)) return this.say('まだ火はない'); if (isHot(f)) { this.fire.steam(); this.snd.steam(); this.n.wet = true; this.say('湯気が上がる。'); } douse(f, 'water'); this.gone = true; }
   feel() { const f = this.n.fire; if (isHot(f)) { this.say('まだ熱い。'); return; } this.checked = true; this.say('もう冷たい。'); }
   finish() { const n = this.n; this.done({ d:n.started, wood:n.prep, how:n.how || '', used:n.used, splits:n.splits, clean:n.clean, h:n.fire.litTime < 3600 ? n.fire.litTime / 3600 : Math.round(n.fire.litTime / 360) / 10, wet:!!n.wet }); }
@@ -45,19 +54,20 @@ export class Night {
     T('chop', '薪を割る', [BLOCK[0], .98, BLOCK[2]], () => this.goChop()); T('round', `玉 ${total(s, 'round')}`, [-1.45, .62, -.7], () => this.goChop(), !total(s, 'round'));
     for (const [k, p] of [['kindling', [.98, .24, -.15]], ['mid', [1.0, .32, -.72]], ['log', [.92, .42, -1.4]]]) T(k, `${NAME[k]} ${total(s, k)}`, p, () => this.put(k), !total(s, k));
     T('tinder', `${TINDERS[n.prep.tinder].name} ${n.tinder}`, [-.98, .34, -.06], () => this.put('tinder'), !n.tinder); T('water', '水', [-.85, .42, -1.5], () => this.water());
-    if (f.flameP < .3 && !(f.flame > .1)) { if (!this.gone || f.pieces.length) T('tool', TOOLS[n.prep.tool] + (n.tool >= 0 ? ` ${n.tool}` : ''), [.62, .16, .72], () => this.goLight()); if (this.gone) T('feel', this.checked && !hot ? '夜を終える' : '手をかざす', [0, .62, 0], () => this.checked && !isHot(f) ? this.finish() : this.feel()); else if (f.pieces.length) T('stack', `組み方　${STACKS[f.stack].name}`, [0, .78, 0], () => { const k = Object.keys(STACKS); f.stack = k[(k.indexOf(f.stack) + 1) % k.length]; this.say(STACKS[f.stack].note); }); }
+    if (f.flameP < .02 && f.flame < .05) { if (!this.gone || f.pieces.length) T('tool', TOOLS[n.prep.tool] + (n.tool >= 0 ? ` ${n.tool}` : ''), [.62, .16, .72], () => this.goLight()); if (this.gone) T('feel', this.checked && !hot ? '夜を終える' : '手をかざす', [0, .62, 0], () => this.checked && !isHot(f) ? this.finish() : this.feel()); else if (f.pieces.length) T('stack', `組み方　${STACKS[f.stack].name}`, [0, .78, 0], () => { const k = Object.keys(STACKS); f.stack = k[(k.indexOf(f.stack) + 1) % k.length]; this.say(STACKS[f.stack].note); }); }
     return L;
   }
   layout() { // 名前を物のそばへ。画面の外にある物は端に寄せ、重なりはずらす
-    const L = this.labels(), W = innerWidth, H = innerHeight, box = $('labels'), seen = new Set(), pos = []; for (const l of L) { const v = V(...l.p).applyMatrix4(this.cam.matrixWorldInverse); if (v.z > -.2) continue; v.applyMatrix4(this.cam.projectionMatrix); if (Math.abs(v.x) > 2.2 || Math.abs(v.y) > 1.15) continue; seen.add(l.id); let e = this.lab.get(l.id); if (!e) { e = document.createElement('button'); e.dataset.id = l.id; box.append(e); this.lab.set(l.id, e); } if (e.textContent !== l.text) { e.textContent = l.text; e.w = 0; } e.w ||= e.offsetWidth; e.onclick = l.fn; e.classList.toggle('dim', !!l.dim); pos.push({ e, w:e.w, x:clamp((v.x + 1) / 2 * W, 8 + e.w / 2, W - 8 - e.w / 2), y:clamp((1 - v.y) / 2 * H, 80, H - 96) }); }
+    const L = this.labels(), W = innerWidth, H = innerHeight, box = $('labels'), seen = new Set(), pos = []; for (const l of L) { const v = V(...l.p).applyMatrix4(this.cam.matrixWorldInverse); if (v.z > -.2) continue; v.applyMatrix4(this.cam.projectionMatrix); const far = !['kindling', 'mid', 'log', 'tinder'].includes(l.id); if (Math.abs(v.x) > (far ? 1.9 : 6) || Math.abs(v.y) > (far ? 1 : 3)) continue; seen.add(l.id); let e = this.lab.get(l.id); if (!e) { e = document.createElement('button'); e.dataset.id = l.id; box.append(e); this.lab.set(l.id, e); } if (e.textContent !== l.text) { e.textContent = l.text; e.w = 0; } e.w ||= e.offsetWidth; e.onclick = l.fn; e.classList.toggle('dim', !!l.dim); pos.push({ e, w:e.w, x:clamp((v.x + 1) / 2 * W, 8 + e.w / 2, W - 8 - e.w / 2), y:clamp((1 - v.y) / 2 * H, 80, H - 96) }); }
     pos.sort((a, b) => b.y - a.y); pos.forEach((p, i) => { for (let g = 0; g < 8; g++) { const o = pos.slice(0, i).find(q => Math.abs(q.x - p.x) < (q.w + p.w) / 2 && Math.abs(q.y - p.y) < 36); if (!o) break; p.y = o.y - 36; } p.e.style.transform = `translate(${(p.x - p.w / 2).toFixed(1)}px,${(p.y - 22).toFixed(1)}px)`; });
     for (const [id, e] of this.lab) if (!seen.has(id)) { e.remove(); this.lab.delete(id); }
   }
   update(dt, g, gust) {
-    const n = this.n, f = n.fire; if (f.flameP > .3) { if (!n.lit && f.pieces.some(p => p.was && p.kind !== 'tinder')) { n.lit = true; } this.gone = false; this.checked = false; } else if (n.lit && f.flame < .03) this.gone = true; n.gone = this.gone;
-    if (this.auto) { this.ac += g; if (this.ac > 25) { this.ac = 0; autoTend(f, n.stock, false); } }
+    const n = this.n, f = n.fire; if (f.flameP > .02) { if (!n.lit && f.pieces.some(p => p.was && p.kind !== 'tinder')) { n.lit = true; } this.gone = false; this.checked = false; } else if (n.lit && f.flame < .03 && f.ember > .004) this.gone = true; else if (n.lit && !this.gone && f.flame < .03) { n.lit = false; n.grown = false; this.say('火が消えた。\n火口から、もう一度。', 5); } n.gone = this.gone;
+    this.guide(dt, f);
+    if (this.auto) { this.ac += g; if (this.ac > 25) { this.ac = 0; if (total(n.stock, 'kindling') < 2 || total(n.stock, 'mid') < 2) autoSplit(n.stock); autoTend(f, n.stock, false); } }
     const m = this.m; if (this.act === 'light' && m && !m.done) { const R = Math.hypot(m.p.x, m.p.z), tool = n.prep.tool, on = m.lit || tool === 'torch';
-      if (on) { if (m.lit) { m.life -= dt / 11; m.ex += dt * Math.max(0, gust * n.env.wind - .35) * (R < .24 ? .16 : .75); } if (m.life <= 0 || m.ex > 1) { m.done = true; this.say(m.life <= 0 ? '燃え尽きた。' : '風で消えた。'); this.props.hideMatch(); return; } if (R < .2 && applyIgnition(f, tool === 'torch' ? 2.2 : .5, dt)) { this.snd.burst(500, .8, .15, .35); this.caught(); return; } }
+      if (on) { if (m.lit) { m.life -= dt / 11; m.ex += dt * Math.max(0, gust * n.env.wind - .35) * (R < .24 ? .16 : .75); } if (m.life <= 0 || m.ex > 1) { m.done = true; this.say(m.life <= 0 ? '燃え尽きた。' : '風で消えた。'); this.props.hideMatch(); return; } if (R < .2 && applyIgnition(f, tool === 'torch' ? 1.6 : .36, dt)) { this.snd.burst(500, .8, .15, .35); this.caught(); return; } }
       if (tool !== 'ferro') this.props.hold(m.p, on, tool === 'torch' ? 1.5 : clamp(m.life * 2.5, .35, 1) * (1 - .45 * Math.min(1, m.ex)), gust * n.env.wind); }
     this.props.pile(n.stock); this.layout();
   }

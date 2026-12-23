@@ -9,11 +9,11 @@ export const WOODS = {
   kashi: { name:'樫',   dur:1.7, ign:.60, split:1.8, smoke:.6, spark:.5, ember:.33, bark:0x3f3b34, wood:0xa87a52, note:'硬く重い。着きにくいが非常に長く燃える。' },
 };
 export const SIZES = {
-  tinder:  { name:'火口',   m:.035, burn:130,  C:26,   loss:.02, vol:.05 },
-  feather: { name:'フェザースティック', m:.09, burn:260, C:55, loss:.12, vol:.15 },
-  kindling:{ name:'細割',   m:.15,  burn:420,  C:125,  loss:.5,  vol:.35 },
-  mid:     { name:'中割',   m:.45,  burn:1500, C:950,  loss:2.0, vol:1 },
-  log:     { name:'太割',   m:1.1,  burn:3000, C:2300, loss:4.2, vol:2.1 },
+  tinder:  { name:'火口',   m:.02,  burn:150, grow:15,   C:26,   loss:.02, vol:.05 },
+  feather: { name:'フェザースティック', m:.05, burn:260, grow:26,  C:55, loss:.12, vol:.15 },
+  kindling:{ name:'細割',   m:.075, burn:640, grow:60,  C:125,  loss:.5,  vol:.35 },
+  mid:     { name:'中割',   m:.45,  burn:2300, grow:210, C:800,  loss:1.5, vol:1 },
+  log:     { name:'太割',   m:1.1,  burn:4800, grow:480, C:2000, loss:3.2, vol:2.1 },
 };
 // spark:火花での着きやすさ flame:炎での着きやすさ hum:湿気の影響
 export const TINDERS = {

@@ -1,14 +1,14 @@
 import { THREE, U, makeNoise } from './common.js';
 import { Sky } from './sky.js'; import { World, WL, height } from './world.js'; import { Water } from './water.js'; import { Fire } from './fire.js'; import { Post } from './post.js'; import { Sound } from './audio.js';
 import { Props } from './props.js'; import { Night, TOOLS } from './night.js'; import { newNight } from './craft.js'; import { WOODS, TINDERS } from './data.js';
-import { newFire, add, step, applyIgnition, autoTend } from './sim.js';
+import { newFire, add, step, applyIgnition, autoTend, kindle } from './sim.js';
 const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('takibi.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('takibi.' + k, JSON.stringify(v)); } catch {} } };
 const cv = $('view'), r = new THREE.WebGLRenderer({ canvas:cv, antialias:false, powerPreference:'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 1200); U.uNoise.value = makeNoise();
 const sky = new Sky(scene), world = new World(scene), water = new Water(scene), fire = new Fire(scene), post = new Post(r), snd = new Sound(), props = new Props(scene);
-let hour = +(Q.get('h') ?? store.get('hour', 17.25)), speed = store.get('speed', 10), cloud = .42, uiOn = true, idle = 0, sleepAt = 0, sleepLen = 0, dim = 1, dead = false, soundOn = false, blowing = 0, fps = 0, ql = Q.has('q') ? +Q.get('q') : 1, t = 0, tend = 0, fr = 0;
+let hour = +(Q.get('h') ?? store.get('hour', 17.25)), speed = store.get('speed', 10), cloud = .42, uiOn = true, idle = 0, sleepAt = 0, sleepLen = 0, dim = 1, dead = false, soundOn = false, blowing = 0, fps = 0, ql = Q.has('q') ? +Q.get('q') : 1, t = 0, tend = 0, fr = 0, blowT = 0;
 // 眺めるモードの火は、育った状態から始める
-function grown() { const f = newFire({ wind:.7, hum:55, temp:9 }); f.stack = 'crib'; for (const [k, w, n] of [['tinder', 'sugi', 2], ['kindling', 'sugi', 3]]) for (let i = 0; i < n; i++) add(f, k, w, 'asa'); while (!applyIgnition(f, .5, .1)); step(f, 90); add(f, 'mid', 'shira'); add(f, 'mid', 'nara'); for (let i = 0; i < 60; i++) { autoTend(f, {}, true); step(f, 20); } return f; }
+function grown() { const f = newFire({ wind:.7, hum:55, temp:9 }); f.stack = 'crib'; for (const [k, w, n] of [['tinder', 'sugi', 2], ['kindling', 'sugi', 2]]) for (let i = 0; i < n; i++) add(f, k, w, 'asa'); while (!applyIgnition(f, .5, .1)); step(f, 90); for (let i = 0; i < 90; i++) { autoTend(f, {}, true); step(f, 20); } return f; }
 let f = grown(), mode = 'title'; const DECK = { round:{ nara:5, shira:3, sugi:3 }, log:{}, mid:{}, kindling:{} }; props.pile(DECK);
 // 視点：pos と向きを自由に動かす。goal へ滑らかに追従する
 const ray = new THREE.Raycaster(), seat = () => cam.aspect < .8 ? { x:0, y:1.02, z:3.5, yaw:0, pitch:.03 } : { x:0, y:1.02, z:3.7, yaw:0, pitch:-.027 };
@@ -38,7 +38,7 @@ const home = $('home').onclick = () => { if (night.act) night.leave(); const s =
 function ui(on) { if (mode === 'title') on = true; uiOn = on; idle = 0; document.body.classList.toggle('quiet', !on); $('panel').inert = !on; }
 for (const ev of ['pointerdown', 'keydown', 'input']) addEventListener(ev, () => { idle = 0; if (dead) { dead = false; sleepAt = 0; dim = 0; $('night').hidden = true; mark(); } });
 const slider = $('time'); slider.addEventListener('input', () => { hour = (+slider.value + 12) % 24; });
-const SP = [[1, '等倍'], [10, '10倍'], [480, '早回し']], SL = [0, 15, 30, 60];
+const SP = [[1, '等倍'], [4, '4倍'], [10, '10倍'], [480, '早回し']], SL = [0, 15, 30, 60];
 function mark() { const L = SP.find(s => s[0] === speed)?.[1] ?? '10倍'; $('speed').textContent = L; $('speed').setAttribute('aria-label', '時間の速さ ' + L); $('sound').setAttribute('aria-pressed', soundOn); $('sleep').textContent = sleepAt ? `${Math.max(1, Math.ceil((sleepAt - Date.now()) / 6e4))}分` : '眠る'; $('home').hidden = !away; $('home').textContent = mode === 'night' && night.act ? '戻る' : '席へ'; $('auto').setAttribute('aria-pressed', !!night.auto); }
 $('speed').onclick = () => { const i = SP.findIndex(s => s[0] === speed); speed = SP[(i + 1) % SP.length][0]; store.set('speed', speed); mark(); };
 const sound = on => { try { if (!snd.c) snd.start(); snd.c.resume(); soundOn = on; } catch {} mark(); }; $('sound').onclick = () => { sound(!soundOn); store.set('sound', soundOn); }; $('auto').onclick = () => { night.auto = !night.auto; say(night.auto ? '薪は、ひとりでにくべられる。' : '火は、自分でみる。'); mark(); };
@@ -48,7 +48,7 @@ $('log').onclick = feed;
 const bl = $('blow'), bs = v => e => { e.preventDefault(); blowing = v; }; bl.addEventListener('pointerdown', bs(1)); for (const e of ['pointerup', 'pointerleave', 'pointercancel']) bl.addEventListener(e, bs(0)); bl.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); blowing = 1; } }); bl.addEventListener('keyup', () => blowing = 0); bl.addEventListener('contextmenu', e => e.preventDefault());
 function say(s, sec = 2.8) { $('state').textContent = s; say.t = sec; }
 const wind = U.uWind.value;
-const night = new Night({ cam, ray, props, fire, snd, say, home:() => home(), pose:p => { const k = Math.round(goal.yaw / (2 * Math.PI)) * 2 * Math.PI; Object.assign(goal, p); goal.yaw += k; away = true; }, done:finish });
+const night = new Night({ cam, ray, props, fire, snd, say, home:() => home(), pace:v => { if (speed < 100) speed = v; mark(); }, pose:p => { const k = Math.round(goal.yaw / (2 * Math.PI)) * 2 * Math.PI; Object.assign(goal, p); goal.yaw += k; away = true; }, done:finish });
 // ── はじめの画面
 const PREP = { kin:['焚き付け', Object.fromEntries(['sugi', 'matsu', 'shira'].map(k => [k, WOODS[k]]))], main:['薪', WOODS], tinder:['火口', TINDERS], tool:['着火', { match:{ name:TOOLS.match, note:'擦って、風から守りながら運ぶ。' }, ferro:{ name:TOOLS.ferro, note:'火花で着ける。麻ひもがいちばん着きやすい。' }, torch:{ name:TOOLS.torch, note:'たしかに着く。' } }] }, prep = Object.assign({ kin:'sugi', main:'nara', tinder:'asa', tool:'match' }, store.get('prep', {}));
 function rows(list) { $('menu').replaceChildren(...list.map(([t, fn, sub]) => { const b = document.createElement(fn ? 'button' : 'p'); b.append(t); if (sub) { const s = document.createElement('small'); s.textContent = sub; b.append(s); } if (fn) b.onclick = fn; return b; })); }
@@ -63,8 +63,8 @@ function finish(rec) { store.set('nights', [...store.get('nights', []), rec].sli
 addEventListener('pagehide', save); addEventListener('visibilitychange', () => document.hidden && save()); $('top').onclick = title;
 function frame(dt) {
   t += dt; const g = dt * speed; hour = (hour + g / 3600) % 24; U.uTime.value = t % 3600; idle += dt; if (uiOn && mode !== 'title' && !night.act && idle > (mode === 'night' ? 20 : 9) && !Q.has('ui')) ui(false);
-  const gu = Math.sin(t * .13) * Math.sin(t * .071 + 2) + .5 * Math.sin(t * .47) * Math.sin(t * .19), ws = (.6 + .45 * Math.max(-1, Math.min(1.2, gu))) * (mode === 'night' ? .6 + .5 * night.n.env.wind : 1); wind.set(ws * .8, 0, ws * -.25); f.blow += (blowing - f.blow) * (1 - Math.exp(-dt * 6)); if (blowing && Math.random() < dt * 14 && f.emberT > .1) fire.burst(1, 1.1);
-  const fg = Math.min(g, dt * 60); tend += fg; if (mode === 'night') { tend = 0; night.update(dt, fg, .6 + .45 * gu); } else if (tend > 25) { tend = 0; autoTend(f, {}, true, ['nara', 'sakura', 'kashi'][Math.random() * 3 | 0]); if (f.P < .5) { const k = add(f, 'kindling', 'sugi'); k.lit = k.was = true; k.T = 1; } } step(f, fg);
+  const gu = Math.sin(t * .13) * Math.sin(t * .071 + 2) + .5 * Math.sin(t * .47) * Math.sin(t * .19), ws = (.6 + .45 * Math.max(-1, Math.min(1.2, gu))) * (mode === 'night' ? .6 + .5 * night.n.env.wind : 1); wind.set(ws * .8, 0, ws * -.25); blowT = blowing ? blowT + dt : 0; f.blow += ((blowing ? Math.min(1, .3 + blowT * .22) : 0) - f.blow) * (1 - Math.exp(-dt * 6)); // 長く押すほど強くなる if (blowing && Math.random() < dt * 14 && f.emberT > .1) fire.burst(1, 1.1);
+  const fg = Math.min(g, dt * 60); tend += fg; if (mode === 'night') { tend = 0; night.update(dt, fg, .6 + .45 * gu); } else if (tend > 25) { tend = 0; autoTend(f, {}, true, ['nara', 'sakura', 'kashi'][Math.random() * 3 | 0]); if (f.P < .5) { const k = add(f, 'kindling', 'sugi'); kindle(k, .6); } } step(f, fg);
   props.update(dt, f); sky.update(hour, cloud); const dark = Math.max(0, Math.min(1, (-sky.alt - 2) / 8)); fire.update(f, dt, wind); world.update(t, U.uFireK.value, dark);
   if (keys.size) { const v = [0, 0, 0]; for (const k of keys) KM[k].forEach((n, i) => v[i] += n); move(v[0] * dt * 2.4, v[1] * dt * 1.6, v[2] * dt * 2.4); }
   { const e = 1 - Math.exp(-dt * 6), m = 1 - Math.exp(-dt * 3.2); for (const k of ['x', 'y', 'z']) view[k] += (goal[k] - view[k]) * m; for (const k of ['yaw', 'pitch']) view[k] += (goal[k] - view[k]) * e; }

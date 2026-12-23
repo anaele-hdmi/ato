@@ -18,7 +18,7 @@ export class Water {
         vec2 s=sl(p*.045+uTime*.011*wd)*1.1+sl(p*.11+uTime*.02*vec2(wd.y,-wd.x))*1.+sl(p*.27-uTime*.034*wd)*.8+sl(p*.71+uTime*.06*wd.yx)*.5*gust;
         // 岸へ寄せる小さなうねり
         float ph=dep*9.+uTime*1.3+texture2D(uNoise,p*.05).r*9.; float sh=exp(-dep*2.4)*step(0.,dep); s+=normalize(p+1e-3)*cos(ph)*sh*.7;
-        s*=amp; vec3 N=normalize(vec3(-s.x,1.,-s.y)); float nv=max(dot(N,V),.0); float F=.03+.97*pow(1.-nv,5.); 
+        s*=amp; vec3 N=normalize(vec3(-s.x,1.,-s.y)); float nv=clamp(dot(N,V),0.,1.); float F=.03+.97*pow(1.-nv,5.); 
         vec2 uv=vR.xy/vR.w; vec2 off=vec2(s.x*.55,s.y*1.5)*(.35+.65*smoothstep(1.,14.,dist)); vec3 r=vec3(0.); float bl=amp*.42;
         r+=texture2D(tRef,uv+off).rgb*.34; r+=texture2D(tRef,uv+off*1.25+vec2(0.,bl)).rgb*.24; r+=texture2D(tRef,uv+off*.8-vec2(0.,bl*.6)).rgb*.24; r+=texture2D(tRef,uv+off*1.5+vec2(0.,bl*2.1)).rgb*.18;
         vec3 R=reflect(-V,normalize(vec3(-s.x*1.7,1.,-s.y*1.7))); vec3 L=uSunCol*(pow(max(dot(R,uSunDir),0.),260.)*3.2+pow(max(dot(R,uSunDir),0.),1800.)*14.); L+=vec3(.8,.88,1.)*uMoonK*(pow(max(dot(R,uMoonDir),0.),220.)*.5+pow(max(dot(R,uMoonDir),0.),1500.)*3.);

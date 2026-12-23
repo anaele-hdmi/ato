@@ -88,7 +88,7 @@ export class World {
   }
   mistLayer() {
     const mat = this.mistMat = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, side:THREE.DoubleSide, uniforms:U, vertexShader:`varying vec2 vU; varying vec3 vW; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader:`varying vec2 vU; varying vec3 vW; ${SKY_GLSL} void main(){ vec2 p=vec2(vW.x*.011+uTime*.0035+vW.z*.13,vU.y*.32); float n=texture2D(uNoise,p).r*.65+texture2D(uNoise,p*2.7-uTime*.002).g*.35; float a=smoothstep(.36,.78,n)*pow(1.-vU.y,1.6)*smoothstep(0.,.08,vU.x)*smoothstep(1.,.92,vU.x)*uMist*.85; vec3 d=normalize(vW-cameraPosition); gl_FragColor=vec4(skyBase(vec3(d.x,.03,d.z))*1.04+uAmb*.04,a); }` });
+      fragmentShader:`varying vec2 vU; varying vec3 vW; ${SKY_GLSL} void main(){ vec2 p=vec2(vW.x*.011+uTime*.0035+vW.z*.13,vU.y*.32); float n=texture2D(uNoise,p).r*.65+texture2D(uNoise,p*2.7-uTime*.002).g*.35; float a=smoothstep(.36,.78,n)*pow(clamp(1.-vU.y,0.,1.),1.6)*smoothstep(0.,.08,vU.x)*smoothstep(1.,.92,vU.x)*uMist*.85; a*=smoothstep(1.,.9,vU.y); if(!(a>.001)) discard; vec3 d=normalize(vW-cameraPosition); gl_FragColor=vec4(skyBase(vec3(d.x,.03,d.z))*1.04+uAmb*.04,a); }` });
     [[-24, 2.6, 80], [-42, 4.5, 130], [-68, 7, 190], [-100, 10, 250]].forEach(([z, h, w], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(0, WL + h / 2, z); m.renderOrder = 6 - i; this.g.add(m); });
   }
   update(t, fireK, night) { this.boat.position.y = WL - .1 + Math.sin(t * .7) * .018; this.boat.rotation.z = Math.sin(t * .55) * .025; this.boat.rotation.x = Math.sin(t * .43 + 1) * .012; this.tent.intensity = night * 1.1 * (1 + .04 * Math.sin(t * 7)); }

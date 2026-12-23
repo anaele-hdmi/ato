@@ -24,7 +24,8 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margi
 #title{position:absolute;inset:0;display:none;padding:max(40px,env(safe-area-inset-top)) max(26px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(26px,env(safe-area-inset-left))}h1{position:absolute;right:max(26px,env(safe-area-inset-right));top:max(40px,env(safe-area-inset-top));margin:0;writing-mode:vertical-rl;font-size:clamp(40px,11vmin,64px);font-weight:700;line-height:1;letter-spacing:.18em}
 #menu{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));right:20px;display:flex;flex-direction:column;align-items:flex-start;font-size:18px;line-height:1.5}#menu button{height:auto;min-height:46px;text-align:left}#menu p{margin:0;padding:4px 6px}#menu small{display:block;font-size:13px;opacity:.75;white-space:normal}
 [data-mode=title] #title{display:block}[data-mode=title] :is(#top,footer,#labels,#stand,#state){display:none!important}[data-mode=title] #panel{background:linear-gradient(#070b1833,#070b1855 45%,#070b18d9)}
-:is([data-mode=night]) :is(#time,#log),[data-mode=gaze] #auto{display:none}[data-mode=night] footer{display:block}
+[data-mode=night] #state{right:max(96px,calc(76px + env(safe-area-inset-right)))}
+[data-mode=night] :is(#time,#log),[data-mode=gaze] #auto{display:none}[data-mode=night] footer{display:block}
 @media(orientation:landscape) and (max-height:520px){#menu{font-size:16px;max-height:86vh;flex-wrap:wrap;column-gap:26px;right:120px;align-content:flex-start}#menu button{min-height:44px}}
 @media(min-width:640px){footer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center}input{margin:0}nav{gap:14px}}
 </style>
