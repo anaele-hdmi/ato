@@ -12,11 +12,11 @@ export function newNight(prep, rnd = Math.random) {
   return { prep, stock, tinder:6, tool:prep.tool === 'match' ? 12 : -1, used:0, splits:0, clean:0, lit:false, cloud:.12 + rnd() * .6, hour:17.05, env:{ wind, hum, temp }, fire:newFire({ wind, hum, temp }), started:Date.now() };
 }
 // 振り下ろしの良し悪し。angle:割れ目とのずれ（度） off:芯からのずれ（半径比） speed:画面の高さ/秒
-export function strike({ angle, off, speed }) {
-  if (speed < .7) return { q:0, why:'振りが弱い' };
-  if (off > 1.25) return { q:0, why:'刃が逸れた' };
-  const a = clamp(1 - Math.max(0, angle - 4) / 30), o = clamp(1.15 - off), v = clamp(.45 + speed / 4);
-  const q = a * o * v; return { q, why:a < .25 ? '割れ目に沿っていない' : q > .72 ? '芯をとらえた' : q > .35 ? '' : '浅い' };
+export function strike({ angle, off, speed, side = 0 }) {
+  if (speed < .55) return { q:0, why:'もっと、すばやく。' };
+  if (off > 1.4) return { q:0, why:side > 0 ? '線より右に逸れた。' : side < 0 ? '線より左に逸れた。' : '線から逸れた。' };
+  const a = clamp(1 - Math.max(0, angle - 8) / 42), o = clamp(1.3 - off * .9), v = clamp(.55 + speed / 4);
+  const q = a * o * v; return { q, why:a < .4 ? '線の向きに合わせる。' : q > .78 ? '芯をとらえた。' : q > .4 ? '' : off > .7 ? (side > 0 ? '少し右に逸れた。' : side < 0 ? '少し左に逸れた。' : '浅い。') : '浅い。' };
 }
 const HARD = { round:1.15, log:.85, mid:.55 };
 export const bite = (q, kind, wood) => q < .12 ? 0 : q * 1.25 / (HARD[kind] * WOODS[wood].split);

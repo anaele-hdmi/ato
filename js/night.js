@@ -10,10 +10,10 @@ export const TOOLS = { match:'マッチ', ferro:'火打ち棒', torch:'ガスト
 export class Night {
   constructor(x) { Object.assign(this, x); this.on = false; this.act = ''; this.lab = new Map(); this.m = null; this.ac = 0; }
   begin(n) { this.n = n; this.on = true; this.act = ''; this.auto = false; this.checked = false; this.gone = !!n.gone; this.fp = undefined; this.trend = 0; this.cue = 0; this.props.night(true); this.props.tinder(n.prep.tinder); this.picked = false; this.stage(); this.props.pile(n.stock); $('labels').hidden = false; }
-  end() { this.on = false; this.act = ''; this.props.night(false); this.props.hideMatch(); this.props.stand(null); $('labels').hidden = true; $('stand').hidden = true; this.m = null; }
-  leave() { this.act = ''; this.props.hideMatch(); this.m = null; $('stand').hidden = true; }
+  end() { this.on = false; this.act = ''; this.props.night(false); this.props.hideMatch(); this.props.stand(null); $('labels').hidden = true; $('stand').hidden = true; $('guide').style.opacity = $('trail').style.opacity = 0; this.m = null; }
+  leave() { this.act = ''; this.props.hideMatch(); this.m = null; $('stand').hidden = true; $('guide').style.opacity = $('trail').style.opacity = 0; }
   // ── 薪割り
-  goChop() { this.act = 'chop'; const p = this.cam.aspect < .8; this.pose({ x:BLOCK[0], y:p ? 1.62 : 1.45, z:BLOCK[2] + (p ? 1.05 : .95), yaw:0, pitch:p ? -.78 : -.72 }); if (!this.props.item) this.stage(); this.choose(); if (!this.n.splits) this.say('木口の割れ目を見る。\nそれに沿って、振り下ろす。', 8); }
+  goChop() { this.act = 'chop'; const p = this.cam.aspect < .8; this.pose({ x:BLOCK[0], y:p ? 1.62 : 1.45, z:BLOCK[2] + (p ? 1.05 : .95), yaw:0, pitch:p ? -.78 : -.72 }); if (!this.props.item) this.stage(); this.choose(); if (!this.n.splits) this.say('白い線を、上から下へ。\n指で、すばやくなぞる。', 9); }
   stage() { const s = this.n.stock; if (!(this.picked && s[this.kind]?.[this.wood] > 0)) { this.picked = false; [this.kind, this.wood] = nextUp(s); } const w = this.wood; // 自分で選んだ木は、なくなるまで続ける
     this.props.stand(this.kind, w); this.choose(); }
   choose() { // 次に立てる木
@@ -22,8 +22,17 @@ export class Night {
   }
   swipeChop(a, b, sec) {
     const it = this.props.item; if (!it || this.props.swing?.cb) return; const W = innerWidth, H = innerHeight, sc = v => [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H], [c0, c, c1] = this.props.crackLine(this.cam).map(sc), len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < H * .06) return;
-    let d = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(c1[1] - c0[1], c1[0] - c0[0])) * 180 / Math.PI % 180; d = Math.min(d, 180 - d); const off = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / len / (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / 2), r = strike({ angle:d, off, speed:len / H / Math.max(.02, sec) }); this.last = { d, off, r };
-    this.props.chop(() => { const g = bite(r.q, it.kind, it.wood); it.prog += g; this.snd.thud(); if (r.why) this.say(r.why, 1.6); if (it.prog >= 1) { this.snd.crack(); split(this.n.stock, it.kind, it.wood); this.n.splits++; if (r.q > .72) this.n.clean++; this.props.halves(it.kind, it.wood, it.ang); this.stage(); } else if (g) this.props.crack.scale.set(1 + it.prog * 2.2, 1, 1.05); });
+    let d = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(c1[1] - c0[1], c1[0] - c0[0])) * 180 / Math.PI % 180; d = Math.min(d, 180 - d); const off = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / len / (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / 2), cr = ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * Math.sign(b[1] - a[1] || 1), r = strike({ angle:d, off, speed:len / H / Math.max(.02, sec), side:Math.sign(cr) }); this.last = { d, off, r };
+    this.props.chop(() => { const g = bite(r.q, it.kind, it.wood); this.missed = r.q < .4; it.prog += g; this.snd.thud(); if (r.why) this.say(r.why, 1.6); if (it.prog >= 1) { this.snd.crack(); split(this.n.stock, it.kind, it.wood); this.n.splits++; if (r.q > .72) this.n.clean++; this.props.halves(it.kind, it.wood, it.ang); this.stage(); } else if (g) this.props.crack.scale.set(1 + it.prog * 2.2, 1, 1.05); });
+  }
+  // なぞる線（木口の割れ目の延長）を画面に描き、手本の点を上から下へ走らせる
+  line() { if (!this.props.item) return null; const sc = v => [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; let [a, c, b] = this.props.crackLine(this.cam).map(sc); if (a[1] > b[1]) [a, b] = [b, a]; const d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d) || 1, u = [d[0] / l, d[1] / l]; return { a, b, c, u, l }; }
+  crossed(p, q) { const L = this.line(); if (!L) return false; const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy); return len > innerHeight * .1 && (dx * (q[0] - L.c[0]) + dy * (q[1] - L.c[1])) / len > L.l * .45; }
+  trail(x, y, first) { if (first) this.tr = []; (this.tr ||= []).push([x, y]); this.trT = 1; }
+  guideLine(dt) {
+    const g = $('guide'), on = this.act === 'chop' && !this.props.swing?.cb && this.props.item; $('trail').setAttribute('points', (this.tr || []).map(p => p.join()).join(' ')); this.trT = Math.max(0, (this.trT || 0) - dt * 1.4); $('trail').style.opacity = this.act === 'chop' ? this.trT : 0; g.style.opacity = on ? 1 : 0; if (!on) return;
+    const { a, b, u, l } = this.line(), H = innerHeight, m = H * .085, p = [a[0] - u[0] * m, a[1] - u[1] * m], q = [b[0] + u[0] * m, b[1] + u[1] * m]; const set = (e, o) => { for (const k in o) e.setAttribute(k, o[k].toFixed(1)); }; set($('g1'), { x1:p[0], y1:p[1], x2:q[0], y2:q[1] });
+    this.gt = ((this.gt || 0) + dt / 1.7) % 1; const k = Math.min(1, this.gt / .42), e = k * k, show = this.n.splits < 6 || this.missed; set($('g2'), { cx:p[0] + (q[0] - p[0]) * e, cy:p[1] + (q[1] - p[1]) * e }); $('g2').style.opacity = show ? Math.min(1, this.gt * 12) * (1 - Math.max(0, (this.gt - .42) / .2)) : 0; set($('g3'), { cx:p[0], cy:p[1] });
   }
   // ── 着火
   goLight() { const f = this.n.fire; if (f.flameP > .02) return; if (!f.pieces.length) return this.say('まだ何も組んでいない。'); if (this.n.tool === 0) return this.say('マッチがもうない。'); this.act = 'light'; const p = this.cam.aspect < .8; this.pose({ x:0, y:p ? 1.12 : .98, z:p ? 1.0 : 1.0, yaw:0, pitch:p ? -.62 : -.55 }); this.say({ match:'指ですばやく擦る。\n火がついたら、離さずに火口へ。', ferro:'火口のそばで、\n何度もすばやく擦る。', torch:'火口を長く押す。' }[this.n.prep.tool], 7); if (!f.pieces.some(p => p.kind === 'tinder')) this.say('火口がない。これでは着きにくい。', 5); }
@@ -70,6 +79,6 @@ export class Night {
     const m = this.m; if (this.act === 'light' && m && !m.done) { const R = Math.hypot(m.p.x, m.p.z), tool = n.prep.tool, on = m.lit || tool === 'torch';
       if (on) { if (m.lit) { m.life -= dt / 11; m.ex += dt * Math.max(0, gust * n.env.wind - .35) * (R < .24 ? .16 : .75); } if (m.life <= 0 || m.ex > 1) { m.done = true; this.say(m.life <= 0 ? '燃え尽きた。' : '風で消えた。'); this.props.hideMatch(); return; } if (R < .2 && applyIgnition(f, tool === 'torch' ? 1.6 : .36, dt)) { this.snd.burst(500, .8, .15, .35); this.caught(); return; } }
       if (tool !== 'ferro') this.props.hold(m.p, on, tool === 'torch' ? 1.5 : clamp(m.life * 2.5, .35, 1) * (1 - .45 * Math.min(1, m.ex)), gust * n.env.wind); }
-    this.props.pile(n.stock); this.layout();
+    this.guideLine(dt); this.props.pile(n.stock); this.layout();
   }
 }

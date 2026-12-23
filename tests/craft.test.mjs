@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { newNight, strike, bite, split, autoSplit, nextUp, total, rub } from '../js/craft.js';
 import { add, step, applyIgnition, autoTend, isHot, douse } from '../js/sim.js';
 const mk = () => newNight({ kin:'sugi', main:'nara', tinder:'asa', tool:'match' }, () => .5);
-test('割れ目に沿った速い一打は、ずれた一打より深い', () => { const a = strike({ angle:3, off:.1, speed:3 }).q, b = strike({ angle:20, off:.5, speed:3 }).q; assert.ok(a > 2 * b); assert.equal(strike({ angle:0, off:0, speed:.3 }).q, 0); assert.equal(strike({ angle:0, off:2, speed:3 }).q, 0); });
+test('割れ目に沿った速い一打は、ずれた一打より深い', () => { const a = strike({ angle:3, off:.1, speed:3 }).q, b = strike({ angle:30, off:.8, speed:3 }).q; assert.ok(a > 2 * b); assert.equal(strike({ angle:0, off:0, speed:.3 }).q, 0); assert.equal(strike({ angle:0, off:2, speed:3 }).q, 0); });
 test('杉は一打で割れ、樫の玉は何打か要る', () => { assert.ok(bite(.95, 'round', 'sugi') >= 1); assert.ok(bite(1, 'round', 'kashi') < 1); });
 test('割ると二つに増え、木の量は変わらない', () => { const s = mk().stock; const v = () => total(s, 'round') * 8 + total(s, 'log') * 4 + total(s, 'mid') * 2 + total(s, 'kindling'), v0 = v(); split(s, 'round', 'sugi'); split(s, 'log', 'sugi'); assert.equal(v(), v0); assert.equal(split(s, 'mid', 'kashi'), false); autoSplit(s); assert.equal(v(), v0); });
 test('任せると、火を熾せる組み合わせが揃う', () => { const s = mk().stock; autoSplit(s); assert.ok(total(s, 'kindling') >= 4 && total(s, 'mid') >= 5 && total(s, 'log') >= 4, JSON.stringify(s)); });
